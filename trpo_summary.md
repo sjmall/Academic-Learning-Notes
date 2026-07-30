@@ -8,7 +8,7 @@ $$\tau = (S_{0},A_{0},R_{1},...,S_{n},A_{n},R_{n+1},...)$$
 **我们回顾强化学习的定义，我们有:**
 $$\begin{aligned}
 & V_{\pi}(s) = \underset{\tau(s) \sim \pi}{E}[R_{1} + \gamma R_{2} + \gamma^2 R_{3} + ...] \\[2ex]
-& Q_{\pi}(s,a) = \underset{\tau(s,a) \sim \pi}{E}[{1} + \gamma R_{2} + \gamma^2 R_{3} + ...] \\[2ex]
+& Q_{\pi}(s,a) = \underset{\tau(s,a) \sim \pi}{E}[R_{1} + \gamma R_{2} + \gamma^2 R_{3} + ...] \\[2ex]
 & A_{\pi}(s,a) = Q_{\pi}(s,a) - V_{\pi}(s)
 \end{aligned}$$
 
@@ -34,7 +34,7 @@ $$\rho_{\pi}(s) = P(S_{0} = s|\pi) + \gamma P(S_{1} = s|\pi) + ...$$
 
 **那么我们可以化简$\eta(\pi),\eta(\tilde{\pi})$，我们有:**
 $$\begin{aligned}
-\eta(\tilde{\pi}) = & \eta(\pi) + \sum_{t = 0}^{\infty} \gamma^t \underset{\tau(s_{0} \sim \tilde{\pi})}{E}[A_{\pi}(S_{t},A_{t})] \\
+\eta(\tilde{\pi}) = & \eta(\pi) + \sum_{t = 0}^{\infty} \gamma^t \underset{\tau(s_{0}) \sim \tilde{\pi}}{E}[A_{\pi}(S_{t},A_{t})] \\
 & = \eta(\pi) + \sum_{t = 0}^{\infty}\gamma^t \sum_{s}P(S_{t} = s|\tilde{\pi})\sum_{a \in A(s)}\tilde{\pi}(a|s)A_{\pi}(s,a) \\
 & = \eta(\pi) + \sum_{s}\sum_{t = 0}^{\infty}\gamma^t P(S_{t} = s|\tilde{\pi})\sum_{a \in A(s)}\tilde{\pi}(a|s)A_{\pi}(s,a) \\
 & = \eta(\pi) + \sum_{s}\rho_{\tilde{\pi}}(s)\sum_{a \in A(s)}\tilde{\pi}(a|s)A_{\pi}(s,a)
@@ -58,6 +58,8 @@ $$\rho_{\pi} = \rho_{0} + \gamma P_{\pi}^T \rho_{\pi}$$
 
 则我们可以解得:
 $$\rho_{\pi} = (I - \gamma P_{\pi}^T)^{-1}\rho_{0}$$
+
+注意， $(P_\pi)_{ij}$ 表示的是在策略 $\pi$ 下，从状态 $s_i$ 到状态 $s_j$ 的概率
 
 因此，如果仅有上述关于$\eta(\tilde{\pi})$的表达式，我们很难获取$\rho_{\tilde{\pi}}$，从而导致问题很难求解。
 
@@ -132,25 +134,6 @@ $$\eta(\pi_{i+1}) - \eta(\pi_{i}) \ge M_{i}(\pi_{i+1}) - M_{i}(\pi_{i})$$
 因此我们可以通过优化$M_{i}(\pi)$来得到更好的策略从而保证策略至少会变好。具体可以通过递推式:
 $$\pi_{i+1}  = \argmax_{\pi}[M_{i}(\pi)]$$
 
-但是由于常数$C$的存在，我们的步长还是特别小，我们可以发现这样子的下界是预防了极端情况的。
-
-同时由于我们还要对KL散度求max，这样子特别是在很大的甚至连续的空间是难以接受的，
-
-**将惩罚项转换成硬约束:**
-
-我们把优化目标从取$\max_{\theta}L_{\theta_{old}}(\theta) - C\cdot D_{KL}^{max}(\theta_{old}||\theta)$转换到$\text{maximize}_{\theta}L_{\theta_{old}}(\theta)$ subject to $D_{KL}^{max}(\theta_{old}||\theta) \le \delta$，这里从lagrange的角度简略地给出等价性:
-
-特别的，我们称满足$D_{KL}^{max}(\theta_{old}||\theta) \le \delta$的参数范围称作信赖域。
-
-我们构造lagrange函数:
-$$L(\theta) = L_{\theta_{old}}(\theta) - \lambda (D_{KL}^{max}(\theta_{old}||\theta) - \delta)$$
-
-那么如果$L_{\theta_{old}}(\theta)$能在边界上取到极大值点，自然有$L(\theta)$取到驻点，其对$\theta$求偏导，正好是$$\nabla_{\theta}L_{\theta}(\theta) - \lambda \nabla_{\theta}D_{KL}^{max}(\theta_{old}||\theta)$$
-
-因此我们可以简单地认为$\lambda$对应了$C$，硬约束和惩罚项一定程度上等价。
-
-当然这样子我们可能失去下界的保证，因此如果$\eta(\theta_{new}) \le \eta(\theta_{old})$，或者有$D_{KL}^{max}(\theta_{old}||\theta) \gt \delta$，我们就按比例缩小更新步长。
-
 **将最大KL散度替换成期望KL散度:**
 
 定义:
@@ -160,7 +143,42 @@ $$\bar{D_{KL}}^{\rho_{\theta_{old}}}(\theta_{old},\theta_{new}) = (1-\gamma)\und
 
 注意$\rho_{\theta_{old}}$并未归一化。
 
-这是一种工程的妥协。
+这是一种工程的妥协，但是这是合理的，之后我们限定参数的更新在信赖域内，这保证了最大KL散度和期望KL散度时相差不大，甚至近似的
+
+并且替换后仍然保证下界是紧的(在 $\theta_{old}$ 处)
+
+**将惩罚项转换成硬约束:**
+
+我们的优化目标是:
+$$\max_{\theta}L_{\theta_{old}}(\theta) - C\cdot \bar{D_{KL}}^{\rho_{\theta_{old}}}(\theta_{old},\theta)$$
+
+且我们知道 $C \gt 0$ ，目标函数的形式其实可以同构成一个对偶函数，我们加上约束:
+$$\bar{D_{KL}}^{\rho_{\theta_{old}}}(\theta_{old},\theta) \le \delta$$
+
+这样做是在寻找局部最优点，我们可以认为:
+$$M_{old}(\theta) \ge L_{\theta_{old}}(\theta) - C \cdot \delta$$
+
+因此我们在约束下提高 $L_{old}(\theta)$ 能近似提高我们之前所说的下界($\delta$ 理论要求很小，但是根据经验可以放大，一般取0.01)
+
+因此最大化目标函数近似成最小化该函数:
+$$\text{minimize}_{\theta} - L_{\theta_{old}}(\theta)\quad \text{subject to } \bar{D_{KL}}^{\rho_{\theta_{old}}}(\theta_{old},\theta) \le \delta$$
+
+特别的，我们称满足$D_{KL}^{max}(\theta_{old}||\theta) \le \delta$的参数范围称作信赖域。
+
+之后，我们在 $\theta_{old}$ 处用一阶近似 $L_{\theta_{old}}(\theta)$ ，则我们可以认为我们的目标函数是一个凸函数
+
+之后，我们二阶近似 $\bar{D_{KL}}^{\rho_{\theta_{old}}}(\theta_{old},\theta)$ ，近似后是一个凸函数，之后介绍，这里先不进行替换，但是当作是替换后的推导
+
+现在变为凸优化问题
+
+令:
+$$\tilde{L}_{\theta_{old}}(\theta) = L_{\theta_{old}}(\theta_{old}) + g^T \cdot (\theta - \theta_{old})$$
+
+我们构造Lagrange函数:
+$$\tilde{L}(\theta,\lambda) = - \tilde{L}_{\theta_{old}}(\theta) + \lambda (\bar{D_{KL}}^{\rho_{\theta_{old}}}(\theta_{old},\theta) - \delta)$$
+
+那么如果该Lagrange函数对 $\lambda$ 对偶可解，那么有:
+$$g - \lambda \nabla_{\theta}\bar{D_{KL}}^{\rho_{\theta_{old}}}(\theta_{old},\theta) = 0$$
 
 **重要性采样:**
 
@@ -181,7 +199,7 @@ $$\underset{a \in \theta_{new}(\cdot|s)}{E}[Q_{\theta_{old}}(s,a)] = \underset{a
 则$\text{max}_{\theta}L_{\theta_{old}}(\theta)$的问题可以简化成:
 $$\text{max}_{\theta}\underset{s \sim \rho_{\theta_{old}},a \in q(\cdot|s)}{E}[\frac{\theta_{new}(a|s)}{q(a|s)}Q_{\theta_{old}(s,a)}]$$
 
-对于连续的问题，我们可以取$q = \theta_{old}$效果比较好，对于离散的问题，我们可以取$q = uniform$效果比较好。
+对于连续的问题，我们可以取$q = \theta_{old}$效果比较好，对于离散的问题，我们可以取 $q = \text{uniform}$ 效果比较好。
 
 **渐近无偏采样:**
 
@@ -194,7 +212,7 @@ $$L_{s}(\theta_{new}) \approx \frac{1}{K}\sum_{k = 1}^{K}\frac{\theta_{new}(a_{k
 但是这样子可能出现初始方差过大，导致收敛很慢，对K的要求高。比如出现$q(a_{k}|s)$很小，但是$\theta_{new}(a_{k}|s)$很大的情况。
 
 因此我们采取渐近无偏采样:
-$$L_{s}(\theta) \approx \frac{\sum_{k = 1}^{K}\frac{\theta_{new}(a_{k}|s)}{q(a_{k}|s)}\theta_{old}(s,a_{k})}{\sum_{k=1}^{K}\frac{\theta_{new}(a_{k}|s)}{q(a_{k}|s)}}$$
+$$L_{s}(\theta_{new}) \approx \frac{\sum_{k = 1}^{K}\frac{\theta_{new}(a_{k}|s)}{q(a_{k}|s)}\theta_{old}(s,a_{k})}{\sum_{k=1}^{K}\frac{\theta_{new}(a_{k}|s)}{q(a_{k}|s)}}$$
 
 为什么是渐近无偏:
 
@@ -214,7 +232,7 @@ $$\begin{aligned}
 
 观察到表达式只与$f(\theta)$有关。
 
-我们要考虑期望KL散度的导数，以便我们之后求最大步长。
+我们要考虑期望KL散度的导数，以便我们之后求步长。
 
 考虑$\theta = \theta_{old} + d\theta$，那么对于$f(x)$有:
 $$f(\theta_{old}+d\theta) \approx f(\theta_{old}) + (\nabla_{\theta}f(\theta)|_{\theta = \theta_{old}})^Td\theta + \frac{1}{2}d{\theta}^T(H_{f(\theta)}|_{\theta = \theta_{old}})d\theta$$
@@ -261,13 +279,15 @@ $$\bar{{D}_{KL}}^{\rho_{\theta_{old}}}(\theta_{old}||\theta_{old} + d\theta) \ap
 $$L(\theta_{old} + d\theta,\lambda) = L_{\theta_{old}}(\theta_{old}+d\theta) - \lambda(\bar{{D}_{KL}}^{\rho_{\theta_{old}}}(\theta_{old}||\theta_{old} + d\theta) - \delta)$$
 
 那么我们有:
-$$L(\theta_{old} + d\theta,\lambda) \approx g^T d\theta - \lambda(\frac{1}{2}d\theta^T F d\theta - \delta)$$
+$$L(\theta_{old} + d\theta,\lambda) \approx \tilde{L}(\theta_{old}+d\theta,\lambda) = g^T d\theta - \lambda(\frac{1}{2}d\theta^T F d\theta - \delta)$$
 
-根据取驻点条件我们有:
+我们知道在 $\theta_{old}$ 处，线性近似的目标函数肯定满足约束条件，且是严格可行点，因此在近似后的凸优化问题中，强对偶性成立，KKT条件是最优解的充要条件
+
+根据KKT条件我们有(明显 $\lambda$ 不为0，因为 $g$ 不为0):
 $$g - \lambda F d\theta = 0,\frac{1}{2}d\theta^T F d\theta = \delta$$
 
 那么我们有:
-$$d\theta = \frac{1}{\lambda}F^{-1}g,\frac{1}{2}(\frac{1}{\lambda}F^{-1}g)^T F (\frac{1}{\lambda}F^{-1}g) = \delta$$
+$$d\theta = \frac{1}{\lambda}F^{-1}g,\quad \frac{1}{2}(\frac{1}{\lambda}F^{-1}g)^T F (\frac{1}{\lambda}F^{-1}g) = \delta$$
 
 我们解得:
 $$\lambda = \sqrt{\frac{g^T f^{-1} g}{2\delta}},d\theta = \sqrt{\frac{2\delta}{g^T f^{-1} g}}F^{-1}g$$
