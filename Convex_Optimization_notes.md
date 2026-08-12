@@ -1451,6 +1451,10 @@ $$f_1(x_0),f_2(x_0),...,f_m(x_0) \lt 0$$
 
 我们令 $t_{k+1} = \frac{um}{\hat{\eta}(x_{k},\lambda_{k})}$
 
+这样的目的是:
+
+我们知道，代理对偶间隙和 $\frac{m}{t}$ 一定程度上衡量了算法在当前 $t$ 下的收敛程度，我们不想让下一次更新算法的收敛程度太弱，因此只让 $t_{k+1} = \frac{um}{\hat{\eta}(x_{k},\lambda_{k})}$ ，这样使得下一次更新我们的 $\frac{m}{t_{k+1}}$ 只是上一次更新所得的代理对偶间隙缩小 $u$ 倍
+
 >**计算:**
 
 我们计算得出 $\Delta y$
@@ -1462,7 +1466,7 @@ $$f_1(x_0),f_2(x_0),...,f_m(x_0) \lt 0$$
 那么我们定义 $\alpha,\beta\in (0,1)$
 
 我们取:
-$$s_{max} = \sup\left\{s \in [0,1]|\lambda + \Delta \lambda \succeq 0\right\}$$
+$$s_{max} = \sup\left\{s \in [0,1]|\lambda + s\Delta \lambda \succeq 0\right\}$$
 
 然后我们定义 $s = 0.99s_{max}$ ，这样确保初始步长不会让 $\lambda$ 出现等于 0 的分量
 
@@ -1473,14 +1477,12 @@ $$f_i(x_k+s\Delta x) \lt 0,\ i=1,2,...,m,\ ||r_t(x_k+s\Delta x,\lambda_k + s\Del
 
 >**迭代:**
 
-我们让: $y_k \leftarrow s\Delta y$
+我们让: $y_{k+1} = y_{k} + s\Delta y$
 
 >**判断:**
 
 计算出 $\hat{\eta}(x_{k+1},\lambda_{k+1})$
 
-如果: $||r_{pri}||_2,||r_{dual}||_2 \lt \epsilon_{feas},\ \hat{\eta}(x_{k+1},\lambda_{k+1})\lt \epsilon$
-
-我们终止
+如果: $||r_{pri}||_2,||r_{dual}||_2 \lt \epsilon_{feas},\ \hat{\eta}(x_{k+1},\lambda_{k+1})\lt \epsilon$ ，我们终止
 
 注意， $\epsilon_{feas}$ 控制可行性条件， $\epsilon$ 控制最优性
